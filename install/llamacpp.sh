@@ -640,7 +640,16 @@ command -v curl >/dev/null || die "curl fehlt nach apt-Installation"
 command -v python3 >/dev/null || die "python3 fehlt nach apt-Installation"
 
 echo ">>> Verzeichnisse ..."
-mkdir -p "$APP_DIR" "$BIN_DIR" "$MODELS_DIR" "$WEB_DIR" "$MANAGER_DIR" "$(dirname "$ENV_FILE")"
+# Reste eines abgebrochenen Laufs können als DATEI statt Verzeichnis vorliegen
+# (Live-Fund CT 203: `pct push` mit Verzeichnis-Quelle erzeugte Dateien) →
+# vor dem Anlegen wegräumen, sonst stirbt mkdir -p mit "File exists".
+for d in "$APP_DIR" "$BIN_DIR" "$MODELS_DIR" "$WEB_DIR" "$MANAGER_DIR" "$(dirname "$ENV_FILE")"; do
+    if [ -e "$d" ] && [ ! -d "$d" ]; then
+        echo ">>> Entferne Datei-Rest anstelle von $d"
+        rm -f "$d"
+    fi
+    mkdir -p "$d" || die "Verzeichnis $d konnte nicht angelegt werden."
+done
 
 # ── llama.cpp-Binary ──────────────────────────────────────────────────────
 if [[ -x "$BIN_DIR/llama-server" ]]; then
@@ -814,20 +823,32 @@ INNEREOF
 
 push_and_run_inner() {
     local ct_id="$1" tag="$2" arch="$3"
-    # Manager-Quellen + gebaute UI in den Container schieben – kein Node und
-    # kein npm im Container nötig (dist ist im Repo committed).
+    # Manager-Quellen + gebaute UI als EIN Tarball in den Container schieben.
+    # Live-Fund ProxSmartHome (CT 203, PVE 9.1): `pct push` mit einem
+    # VERZEICHNIS als Quelle legt am Ziel eine DATEI an → danach scheitert
+    # `mkdir -p` mit "File exists". Eine einzelne Datei ist zuverlässig.
     pct exec "$ct_id" -- mkdir -p /root/llamacpp-src
-    pct push "$ct_id" "$TMP_DIR/src/manager" /root/llamacpp-src/manager
-    pct push "$ct_id" "$TMP_DIR/src/web-dist" /root/llamacpp-src/web-dist
+    pct push "$ct_id" "$TMP_DIR/src.tar.gz" /root/llamacpp-src.tar.gz
     pct push "$ct_id" "$TMP_DIR/setup-inner.sh" /root/setup-inner.sh
 
     pct exec "$ct_id" -- bash -c '
         set -e
         app="$1"
-        rm -rf "$app"/manager "$app"/web-dist
+        rm -rf /root/llamacpp-src
+        mkdir -p /root/llamacpp-src
+        tar -xzf /root/llamacpp-src.tar.gz -C /root/llamacpp-src
+        rm -f /root/llamacpp-src.tar.gz
+        # Alte Installation sauber ersetzen (Reste früherer, kaputter Läufe
+        # können als Datei statt Verzeichnis vorliegen -> rm -f vor mkdir).
+        for d in manager web-dist; do
+            rm -rf "$app/$d"
+            rm -f "$app/$d"
+        done
         mkdir -p "$app"
         cp -a /root/llamacpp-src/manager "$app"/manager
         cp -a /root/llamacpp-src/web-dist "$app"/web-dist
+        [ -f "$app/manager/app.py" ] || { echo "manager/app.py fehlt nach dem Push" >&2; exit 1; }
+        [ -f "$app/web-dist/index.html" ] || { echo "web-dist/index.html fehlt nach dem Push" >&2; exit 1; }
     ' _ "$APP_DIR"
 
     local threads_env="${THREADS}"
@@ -872,10 +893,18 @@ fetch_sources() {
     [[ -f "$extract/manager/requirements.txt" ]] || die "manager/requirements.txt fehlt im Repo-Tarball."
     [[ -f "$extract/web/dist/index.html" ]] \
         || die "web/dist/index.html fehlt im Repo-Tarball – UI-Build (npm run build) nicht committet?"
-    mkdir -p "$TMP_DIR/src"
-    cp -a "$extract/manager" "$TMP_DIR/src/manager"
-    cp -a "$extract/web/dist" "$TMP_DIR/src/web-dist"
-    ok "Quellen bereit (Manager + Web-UI)"
+    # Als EIN Tarball bündeln: `pct push` mit einem Verzeichnis als Quelle ist
+    # auf manchen PVE-Versionen unzuverlässig (legt am Ziel eine Datei an).
+    local stage="$TMP_DIR/src-stage"
+    mkdir -p "$stage"
+    cp -a "$extract/manager" "$stage/manager"
+    cp -a "$extract/web/dist" "$stage/web-dist"
+    [[ -f "$stage/manager/app.py" ]] || die "manager/app.py fehlt nach dem Staging."
+    [[ -f "$stage/web-dist/index.html" ]] || die "web-dist/index.html fehlt nach dem Staging."
+    if ! tar -czf "$TMP_DIR/src.tar.gz" -C "$stage" manager web-dist; then
+        die "Quellen konnten nicht gepackt werden ($TMP_DIR/src.tar.gz)."
+    fi
+    ok "Quellen bereit (Manager + Web-UI, $(du -h "$TMP_DIR/src.tar.gz" | cut -f1))"
 }
 
 # ── Verifikation ───────────────────────────────────────────────────────────

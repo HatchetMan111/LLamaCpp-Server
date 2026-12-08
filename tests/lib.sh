@@ -516,6 +516,30 @@ case_dollar_zero_update() {
   expect_contains "Update nach -- erkannt" "$out" "Ziel-Container: 200"
 }
 
+case_dirty_app_dir() {
+  # Live-Fund ProxSmartHome CT 203: `pct push` mit Verzeichnis-Quelle legte
+  # am Ziel DATEIEN an; der nächste Lauf scheiterte an `mkdir -p` (File exists).
+  sandbox_setup "$SB"
+  mkdir -p "$SB/opt/llamacpp"
+  : > "$SB/opt/llamacpp/web-dist"
+  : > "$SB/opt/llamacpp/manager"
+  run_installer
+  expect_rc "Installation mit Datei-Resten Exit 0" 0 "$CASE_RC"
+  expect_file "Manager-Verzeichnis nach Reparatur" "$SB/opt/llamacpp/manager/app.py"
+  expect_file "Web-UI nach Reparatur" "$SB/opt/llamacpp/web-dist/index.html"
+}
+
+case_push_dir_as_file() {
+  # Regression: PVE macht aus einer Verzeichnis-Quelle eine Datei.
+  # Der Installer darf sich davon nicht mehr abhängig machen (Tarball-Push).
+  sandbox_setup "$SB"
+  export MOCK_PUSH_DIR_AS_FILE=1
+  run_installer
+  expect_rc "Installation trotz push-Dir-als-Datei Exit 0" 0 "$CASE_RC"
+  expect_file "Manager-Code vorhanden" "$SB/opt/llamacpp/manager/app.py"
+  expect_file "Web-UI vorhanden" "$SB/opt/llamacpp/web-dist/index.html"
+}
+
 case_trap_chain() {
   sandbox_setup "$SB"
   export FAIL_MODEL_DOWNLOAD=1

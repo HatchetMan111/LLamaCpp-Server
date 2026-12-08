@@ -84,12 +84,20 @@ case "$cmd" in
       target="${MOCK_ROOT}${dst}"
     fi
     mkdir -p "$(dirname "$target")"
+    if [[ -d "$src" && "${MOCK_PUSH_DIR_AS_FILE:-0}" == "1" ]]; then
+      # Live-Fund CT 203: Verzeichnis-Quelle wird zur Datei am Ziel
+      rm -rf "$target"; mkdir -p "$(dirname "$target")"; : > "$target"
+      exit 0
+    fi
     if [[ -d "$src" ]]; then
       cp -a "$src" "$target"
     else
       cp "$src" "$target"
     fi
     ;;
+  # Regression: PVE legt bei Verzeichnis-Quellen am Ziel eine DATEI an.
+  # Lever MOCK_PUSH_DIR_AS_FILE=1 stellt genau das nach.
+
   exec)
     id="$1"; shift
     [[ "${1:-}" == "--" ]] && shift
