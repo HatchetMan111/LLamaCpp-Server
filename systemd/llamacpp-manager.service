@@ -2,7 +2,7 @@
 
 [Unit]
 Description=llama.cpp Manager – Web-UI + Modellverwaltung + API-Proxy
-Documentation=https://github.com/HatchetMan111/LlamaCpp-Proxmox
+Documentation=https://github.com/HatchetMan111/LLamaCpp-Server
 Wants=network-online.target llama-server.service
 After=network-online.target llama-server.service
 

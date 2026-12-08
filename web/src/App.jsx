@@ -86,7 +86,7 @@ export default function App() {
       </main>
 
       <footer className="foot">
-        <span>LlamaCpp-Proxmox · Manager {status?.manager_version || "…"}</span>
+        <span>LLamaCpp-Server · Manager {status?.manager_version || "…"}</span>
         <span>{status?.system?.hostname || ""}</span>
       </footer>
     </div>

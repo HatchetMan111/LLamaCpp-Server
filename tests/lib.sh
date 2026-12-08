@@ -70,7 +70,7 @@ sandbox_setup() {
   done
 
   # ── Fixtures ──
-  local repodir="$fixtures/repo-src/LlamaCpp-Proxmox-main"
+  local repodir="$fixtures/repo-src/LLamaCpp-Server-main"
   mkdir -p "$repodir/manager" "$repodir/web"
   cp "$ROOT/manager/app.py" "$repodir/manager/app.py"
   cp "$ROOT/manager/requirements.txt" "$repodir/manager/requirements.txt"
@@ -79,7 +79,7 @@ sandbox_setup() {
   cp -a "$ROOT/web/dist" "$repodir/web/dist"
   [[ -f "$repodir/web/dist/index.html" ]] || echo "FIXTURE-FEHLER: web/dist/index.html fehlt" >&2
   # owner=0/group=0: sonst scheitert `tar -x` im User-Namespace (uid unmapped)
-  tar --owner=0 --group=0 -czf "$fixtures/repo.tar.gz" -C "$fixtures/repo-src" LlamaCpp-Proxmox-main
+  tar --owner=0 --group=0 -czf "$fixtures/repo.tar.gz" -C "$fixtures/repo-src" LLamaCpp-Server-main
 
   local reldir="$fixtures/llama-src/llama-b13074"
   mkdir -p "$reldir"

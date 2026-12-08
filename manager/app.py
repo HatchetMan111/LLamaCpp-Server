@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # =============================================================================
-#  LlamaCpp-Proxmox – Manager (FastAPI)
+#  LLamaCpp-Server – Manager (FastAPI)
 #
 #  Kleine Verwaltungsschicht um llama-server:
 #    • liefert die React/Vite-UI aus (web-dist)
@@ -69,7 +69,7 @@ def write_env_file(values: Dict[str, str]) -> None:
     merged = read_env_file()
     merged.update(values)
     order = ["MODEL_FILE", "MODEL_NAME", "CTX", "THREADS", "LLAMA_HOST", "LLAMA_PORT"]
-    lines = ["# LlamaCpp-Proxmox – von der Verwaltungs-UI gepflegt", ""]
+    lines = ["# LLamaCpp-Server – von der Verwaltungs-UI gepflegt", ""]
     seen = set()
     for key in order:
         if key in merged:

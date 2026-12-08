@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  LlamaCpp-Proxmox · Mock-Harness (Treiber)
+#  LLamaCpp-Server · Mock-Harness (Treiber)
 #
 #  Aufruf:   bash tests/run-harness.sh [case-name …]
 #
@@ -34,7 +34,7 @@ fi
 PASSED=0
 FAILED=0
 echo "══════════════════════════════════════════════════"
-echo "  LlamaCpp-Proxmox · Mock-Harness (${#SELECTED[@]} Cases)"
+echo "  LLamaCpp-Server · Mock-Harness (${#SELECTED[@]} Cases)"
 echo "══════════════════════════════════════════════════"
 
 for name in "${SELECTED[@]}"; do

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  🦙 LlamaCpp – One-Click-Installer (Proxmox VE)
-#  https://github.com/HatchetMan111/LlamaCpp-Proxmox
+#  https://github.com/HatchetMan111/LLamaCpp-Server
 #
 #  Erstellt einen unprivilegierten LXC-Container und installiert darin
 #  llama.cpp (https://github.com/ggml-org/llama.cpp, MIT): llama-server als
@@ -13,7 +13,7 @@
 #    • llamacpp-manager  (0.0.0.0:9931,   systemd) – React-UI + Proxy + Modelle
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LlamaCpp-Proxmox/main/install/llamacpp.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LLamaCpp-Server/main/install/llamacpp.sh)"
 #
 #  Mit Optionen (direkt hinter dem schließenden Anführungszeichen):
 #    ... " --id 210 --memory 8192 --model https://…/Qwen3-4B-Q4_K_M.gguf
@@ -29,7 +29,7 @@ set -Eeuo pipefail
 INSTALLER_VERSION="1.0.0"
 APP_NAME="llamacpp"
 REPO_OWNER="HatchetMan111"
-REPO_REPO="LlamaCpp-Proxmox"
+REPO_REPO="LLamaCpp-Server"
 REPO_BRANCH="main"
 REPO_TARBALL_URL="https://codeload.github.com/${REPO_OWNER}/${REPO_REPO}/tar.gz/refs/heads/${REPO_BRANCH}"
 
@@ -87,7 +87,7 @@ TMP_DIR=""
 LOG_FILE="/tmp/${APP_NAME}-installer-$(date +%Y%m%d-%H%M%S).log"
 # Fertiger Einzeiler für Hinweise/Fehlerausgaben – exakt kopierbar.
 # shellcheck disable=SC2016  # Absicht: Literal, das zum Ausgeben gedacht ist
-ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LlamaCpp-Proxmox/main/install/llamacpp.sh)"'
+ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LLamaCpp-Server/main/install/llamacpp.sh)"'
 
 # Host-Architektur bestimmt Template- UND llama.cpp-Binary-Auswahl.
 # Ohne diesen Filter wählt `sort -rV` auf amd64-Hosts das arm64-Template,
@@ -557,7 +557,7 @@ print_help() {
     cat <<'EOF'
 🦙 LlamaCpp – Proxmox-Installer (llama.cpp als lokaler OpenAI-kompatibler Server)
 
-Installation:   bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LlamaCpp-Proxmox/main/install/llamacpp.sh)"
+Installation:   bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LLamaCpp-Server/main/install/llamacpp.sh)"
 
 Optionen (hinter dem schließenden Anführungszeichen anhängen, z. B. ... " --id 210):
   --id ID          Container-ID (Default: nächste freie ab 200)
@@ -700,7 +700,7 @@ fi
 THREADS_EFF="${THREADS:-$(nproc)}"
 ENV_TMP="$(mktemp)"
 cat > "$ENV_TMP" <<ENVEOF
-# LlamaCpp-Proxmox – vom Installer erzeugt (Modellwechsel über die UI)
+# LLamaCpp-Server – vom Installer erzeugt (Modellwechsel über die UI)
 MODEL_FILE=${GGUF_FILE}
 MODEL_NAME=${MODEL_NAME%.gguf}
 CTX=${CTX_SIZE}
@@ -742,7 +742,7 @@ UNITEOF
 cat > "$MGR_UNIT_FILE" <<UNITEOF
 [Unit]
 Description=llama.cpp Manager – Web-UI + Modellverwaltung + API-Proxy
-Documentation=https://github.com/HatchetMan111/LlamaCpp-Proxmox
+Documentation=https://github.com/HatchetMan111/LLamaCpp-Server
 Wants=network-online.target llama-server.service
 After=network-online.target llama-server.service
 

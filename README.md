@@ -1,11 +1,13 @@
-# 🦙 LlamaCpp-Proxmox
+# 🦙 LLamaCpp-Server
 
 [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`, MIT) als **lokaler OpenAI-kompatibler LLM-Server** — als unprivilegierter LXC auf dem Proxmox-Host, installiert per **Einzeiler** im Stil der Community-Scripts.
 
 Alles läuft im Container: kein Cloud-Dienst, kein API-Key, keine Telemetrie. Die Oberfläche ist eine eigene **React/Vite-UI** (Chat, Modellverwaltung, Systemwerte, API-Snippets); Inference läuft **CPU-only** — eine GPU ist nicht nötig.
 
+> **Repo:** `github.com/HatchetMan111/LLamaCpp-Server` · **Container-Hostname:** `llamacpp` · **Skript:** `install/llamacpp.sh`
+
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LlamaCpp-Proxmox/main/install/llamacpp.sh)"
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LLamaCpp-Server/main/install/llamacpp.sh)"
 ```
 
 ## Was der Installer macht
@@ -44,7 +46,7 @@ Unterstützte Clients über `http://<CT-IP>:9931/v1`: Open WebUI, SillyTavern, C
 Alle Optionen hängen **hinter dem schließenden Anführungszeichen** des Einzeilers:
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LlamaCpp-Proxmox/main/install/llamacpp.sh)" --id 210
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/LLamaCpp-Server/main/install/llamacpp.sh)" --id 210
 ```
 
 | Option | Bedeutung |
