@@ -114,14 +114,23 @@ header(){ echo -e "\n${CYAN}${BOLD}━━━ $1 ━━━${NC}"; }
 # ── Vollständiges Log mitschneiden (Debugging-Anforderung) ─────────────────
 mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
 exec > >(tee "$LOG_FILE") 2>&1
+TEE_PID=$!
 
 # ── Cleanup & Fehlerkette ──────────────────────────────────────────────────
 cleanup() {
     # if statt [[ ]] && – sonst gibt cleanup() bei leerem TMP_DIR Exit-Code 1
     # zurück und überschreibt den Exit-Status des Scripts.
+    local rc=$?
+    # tee-Puffer leeren: FDs schließen, DANN auf tee warten (Grube 58:
+    # umgekehrt blockiert es ewig). Ohne das fehlen die letzten Zeilen.
+    if [[ -n "${TEE_PID:-}" ]]; then
+        exec 1>&- 2>&-
+        wait "$TEE_PID" 2>/dev/null || true
+    fi
     if [[ -n "${TMP_DIR:-}" && -d "$TMP_DIR" ]]; then
         rm -rf "$TMP_DIR"
     fi
+    return "$rc"
 }
 trap cleanup EXIT
 
@@ -633,8 +642,11 @@ die(){ err "$1"; exit 1; }
 # erst Pakete, dann Downloads (sonst Exit 127).
 echo ">>> Basis-Pakete (curl, ca-certificates, python3, venv, tar) ..."
 apt-get update -qq
+# libgomp1: llama.cpp linkt gegen OpenMP (libgomp.so.1) — im nackten
+# Debian-13-Template ist es NICHT enthalten ("llama-server startet nicht").
 apt-get install -y -qq --no-install-recommends \
-    curl ca-certificates tar python3 python3-venv python3-pip procps
+    curl ca-certificates tar python3 python3-venv python3-pip procps \
+    libgomp1 libstdc++6
 
 command -v curl >/dev/null || die "curl fehlt nach apt-Installation"
 command -v python3 >/dev/null || die "python3 fehlt nach apt-Installation"
@@ -664,8 +676,18 @@ else
     chmod +x "$BIN_DIR/llama-server"
     [[ -x "$BIN_DIR/llama-server" ]] || die "llama-server nach Entpacken nicht ausführbar"
 fi
-LD_LIBRARY_PATH="$BIN_DIR" "$BIN_DIR/llama-server" --version >/dev/null 2>&1 \
-    || die "llama-server startet nicht (fehlende Bibliotheken? glibc zu alt?). Manuell: LD_LIBRARY_PATH=$BIN_DIR $BIN_DIR/llama-server --version"
+# Startfähigkeit prüfen UND bei Fehlschlag die echte Ursache zeigen
+# (nie nur "startet nicht" – die Ausgabe + ldd sind der eigentliche Hinweis).
+VERSION_OUT="$(LD_LIBRARY_PATH="$BIN_DIR" "$BIN_DIR/llama-server" --version 2>&1 || true)"
+if ! grep -q "^version:" <<<"$VERSION_OUT"; then
+    err "llama-server startet nicht. Ausgabe:"
+    printf '%s\n' "$VERSION_OUT" | sed 's/^/    /' >&2
+    err "Fehlende Bibliotheken (ldd):"
+    LD_LIBRARY_PATH="$BIN_DIR" ldd "$BIN_DIR/llama-server" 2>&1 | grep -E "not found|=> not found" | sed 's/^/    /' >&2 || true
+    err "Installiertes Release: ${LLAMA_TAG} (${LLAMA_ASSET_ARCH}), glibc: $(ldd --version 2>/dev/null | head -1)"
+    die "llama.cpp-Binary ist nicht lauffähig – Pakete/Release prüfen (libgomp1, libstdc++6, glibc)."
+fi
+echo ">>> llama.cpp bereit: $(head -1 <<<"$VERSION_OUT")"
 
 # ── GGUF-Modell ───────────────────────────────────────────────────────────
 GGUF_FILE="$MODELS_DIR/$MODEL_NAME"
@@ -1053,7 +1075,9 @@ do_install() {
     if [[ -n "$existing" ]]; then
         warn "Es gibt bereits einen Container '$CT_HOSTNAME' (ID $existing)."
         if [[ "$FORCE_RECREATE" == "true" ]]; then
-            confirm "Container $existing ersetzen (alle Modelle/Daten gehen verloren)?" || die "Abgebrochen."
+            # --force IST die Bestätigung ("alle Daten weg" steht in --help) –
+            # ohne TTY (Einzeiler/SSH-Pipe) darf hier nichts hängen bleiben.
+            warn "Ersetze Container $existing (--force): alle Modelle/Daten im CT gehen verloren."
             pct stop "$existing" >/dev/null 2>&1 || true
             pct destroy "$existing" --purge 2>/dev/null || pct destroy "$existing" 2>/dev/null || true
             ok "Container $existing gelöscht."

@@ -540,6 +540,47 @@ case_push_dir_as_file() {
   expect_file "Web-UI vorhanden" "$SB/opt/llamacpp/web-dist/index.html"
 }
 
+case_force_no_tty() {
+  # Live-Fund: `--force` blieb ohne TTY an der confirm-Rückfrage hängen.
+  sandbox_setup "$SB"
+  echo "201 running llamacpp" >> "$MOCK_STATE/ct-list.txt"
+  local out rc
+  out="$(setsid -w bash "$INSTALLER" --force </dev/null 2>&1; echo "HARNESS_RC=$?")"
+  rc="$(grep -o 'HARNESS_RC=[0-9]*' <<<"$out" | tail -1 | cut -d= -f2 || true)"
+  expect_rc "--force ohne TTY Exit 0" 0 "${rc:-1}"
+  expect_contains "--force ersetzt kommentarlos" "$out" "Ersetze Container 201"
+  expect_contains "--force löscht den alten CT" "$out" "Container 201 gelöscht"
+  expect_calls "pct destroy 201" "pct destroy 201"
+  expect_no_calls "keine Rückfrage-Meldung" "Kein Terminal für die Rückfrage"
+}
+
+case_missing_libgomp() {
+  # Live-Fund: llama.cpp linkt gegen libgomp.so.1, das im nackten
+  # Debian-13-Template FEHLT -> "llama-server startet nicht".
+  # Der Installer muss (a) libgomp1 mitinstallieren und (b) bei Fehlschlag die
+  # echte Ausgabe + ldd-Diagnose zeigen statt einer generischen Meldung.
+  sandbox_setup "$SB"
+  # Fake-llama-server, der wie ein fehlendes libgomp scheitert
+  local rel="$MOCK_FIXTURES/llama-src/llama-b13081"
+  mkdir -p "$rel"
+  cat > "$rel/llama-server" <<'FAKE'
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "./llama-server: error while loading shared libraries: libgomp.so.1: cannot open shared object file: No such file or directory" >&2
+  exit 127
+fi
+exit 0
+FAKE
+  chmod +x "$rel/llama-server"
+  tar --owner=0 --group=0 -czf "$MOCK_FIXTURES/llama-release.tar.gz" -C "$MOCK_FIXTURES/llama-src" llama-b13081
+  run_installer
+  expect_rc "fehlende Bibliothek → Exit != 0" nz "$CASE_RC"
+  expect_contains "echte Fehlerausgabe sichtbar" "$CASE_OUT" "error while loading shared libraries"
+  expect_contains "Diagnose nennt libgomp" "$CASE_OUT" "libgomp"
+  expect_contains "Diagnose zeigt ldd" "$CASE_OUT" "Fehlende Bibliotheken (ldd)"
+  expect_contains "libgomp1 wird mitinstalliert" "$(cat "$MOCK_STATE/calls.log")" "libgomp1"
+}
+
 case_trap_chain() {
   sandbox_setup "$SB"
   export FAIL_MODEL_DOWNLOAD=1

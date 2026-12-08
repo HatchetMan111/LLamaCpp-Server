@@ -116,7 +116,7 @@ web/                           # React/Vite-Quellen
 web/dist/                      # gebaute UI (committed – kein Node im Container)
 systemd/llama-server.service   # Referenzkopien (der Installer schreibt sie selbst)
 systemd/llamacpp-manager.service
-tests/run-harness.sh           # Mock-Harness (36 Cases / 139 Assertions, unshare + Mocks)
+tests/run-harness.sh           # Mock-Harness (38 Cases / 149 Assertions, unshare + Mocks)
 tests/lib.sh, tests/mocks/     # Case-Bibliothek und pct/pvesm/pveam/systemctl/curl-Mocks
 ```
 
@@ -124,7 +124,7 @@ tests/lib.sh, tests/mocks/     # Case-Bibliothek und pct/pvesm/pveam/systemctl/c
 
 ```bash
 bash -n install/llamacpp.sh && shellcheck -S warning install/llamacpp.sh
-bash tests/run-harness.sh          # 36 Cases, 139 Assertions
+bash tests/run-harness.sh          # 38 Cases, 149 Assertions
 ```
 
 Der Harness läuft jeden Case in einem eigenen User-/Mount-Namespace (`unshare -rm`) mit Mock-`pct`/`pvesm`/`pveam`/`systemctl` und deckt ab: Default-Install, `--id`, Storage-Rangliste (PVE 8 **und** 9 mit `%`-Spalte), Template-Download, DNS-Ausfall/flaky, Spawn-Fehler, halbe CT-Config, `--update`/`--uninstall`/`--status`, Reboot-Simulation und den `$0`-Fallback des Einzeilers.
