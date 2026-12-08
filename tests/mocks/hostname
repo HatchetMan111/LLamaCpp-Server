@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Mock: hostname -I → Container-IP (leer, wenn MOCK_IP explizit leer gesetzt ist)
+set -u
+if [[ "${1:-}" == "-I" ]]; then
+  if [[ "${MOCK_IP+x}" == "x" && -z "$MOCK_IP" ]]; then
+    exit 0   # keine IP (DHCP-Timeout-Fall)
+  fi
+  echo "${MOCK_IP-10.120.1.77}"
+  exit 0
+fi
+echo "mockct"

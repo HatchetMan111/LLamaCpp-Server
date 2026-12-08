@@ -1,0 +1,17 @@
+# Abhängigkeiten der UI (npm ci im web/ nötig für den Build)
+web/node_modules/
+
+# Gebaute UI wird bewusst committet (kein Node im Container) → dist NICHT ignorieren
+
+# Test-Artefakte des Mock-Harness
+tests/.work/
+tests/.results/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editor/OS
+.DS_Store
+*.swp

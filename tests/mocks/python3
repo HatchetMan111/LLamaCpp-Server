@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Mock: python3 – bildet nur nach, was der Installer braucht:
+#   python3 -m venv <dir>   → legt <dir>/bin/{python,pip,uvicorn} als Stubs an
+# Andere Aufrufe gehen an das echte python3 (falls vorhanden) bzw. scheitern.
+set -u
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+printf 'python3 %s\n' "$*" >> "$MOCK_STATE/calls.log"
+
+if [[ "${1:-}" == "-m" && "${2:-}" == "venv" ]]; then
+  dir="${3:-}"
+  if [[ -z "$dir" ]]; then
+    echo "mock-python3: venv ohne Ziel" >&2
+    exit 2
+  fi
+  if [[ "${FAIL_VENV:-0}" == "1" ]]; then
+    echo "The virtual environment was not created successfully because ensurepip is not available." >&2
+    exit 1
+  fi
+  mkdir -p "$dir/bin"
+  for name in python python3; do
+    cat > "$dir/bin/$name" <<'PYSTUB'
+#!/bin/sh
+# Stub-Python im Mock-venv
+case "$1" in
+  --version) echo "Python 3.12.0" ;;
+  -c) exit 0 ;;
+esac
+exit 0
+PYSTUB
+    chmod +x "$dir/bin/$name"
+  done
+  cat > "$dir/bin/pip" <<'PIPSTUB'
+#!/bin/sh
+# Stub-pip: schreibt nur ins Log, erzeugt aber KEINE echten Pakete
+echo "pip $*" >> "${MOCK_STATE:?}/calls.log"
+# --upgrade pip etc.: immer erfolgreich
+exit 0
+PIPSTUB
+  chmod +x "$dir/bin/pip"
+  # uvicorn wird im Inner per `[[ -x $VENV/bin/uvicorn ]]` geprüft
+  cat > "$dir/bin/uvicorn" <<'UVSTUB'
+#!/bin/sh
+echo "mock-uvicorn: $*"
+exit 0
+UVSTUB
+  chmod +x "$dir/bin/uvicorn"
+  exit 0
+fi
+
+real="$(command -v /usr/bin/python3 2>/dev/null || true)"
+if [[ -n "$real" ]]; then
+  exec "$real" "$@"
+fi
+echo "mock-python3: nicht unterstützter Aufruf: $*" >&2
+exit 2

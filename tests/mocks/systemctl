@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Mock: systemctl – Unit-Zustand liegt als Datei unter $MOCK_SUPERVISOR/<unit>.<state>
+set -u
+MOCK_SUPERVISOR="${MOCK_SUPERVISOR:?MOCK_SUPERVISOR fehlt}"
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+mkdir -p "$MOCK_SUPERVISOR"
+printf 'systemctl %s\n' "$*" >> "$MOCK_STATE/calls.log"
+
+cmd="$1"; shift
+case "$cmd" in
+  daemon-reload)
+    ;;
+  enable)
+    for unit in "$@"; do
+      [[ "$unit" == --* ]] && continue
+      : > "$MOCK_SUPERVISOR/${unit}.enabled"
+      # enable ohne --now startet nicht; ein bereits aktiver Dienst bleibt aktiv
+      [[ -f "$MOCK_SUPERVISOR/${unit}.active" ]] || : > "$MOCK_SUPERVISOR/${unit}.enabled"
+    done
+    ;;
+  disable)
+    for unit in "$@"; do
+      [[ "$unit" == --* ]] && continue
+      rm -f "$MOCK_SUPERVISOR/${unit}.enabled"
+    done
+    ;;
+  start|restart)
+    for unit in "$@"; do
+      [[ "$unit" == --* ]] && continue
+      if [[ "${FAIL_UNIT_START:-}" == "$unit" ]]; then
+        echo "Job for ${unit}.service failed." >&2
+        exit 1
+      fi
+      : > "$MOCK_SUPERVISOR/${unit}.active"
+    done
+    ;;
+  stop)
+    for unit in "$@"; do
+      [[ "$unit" == --* ]] && continue
+      rm -f "$MOCK_SUPERVISOR/${unit}.active"
+    done
+    ;;
+  is-active)
+    # is-active [--quiet] <unit>
+    unit=""
+    for arg in "$@"; do
+      [[ "$arg" == --* ]] && continue
+      unit="$arg"
+      break
+    done
+    if [[ -f "$MOCK_SUPERVISOR/${unit}.active" ]]; then
+      printf 'active\n'
+      exit 0
+    fi
+    if [[ "${MOCK_INACTIVE_EXIT:-1}" == "0" ]]; then
+      printf 'inactive\n'
+      exit 0
+    fi
+    printf 'inactive\n'
+    exit 3
+    ;;
+  show)
+    # systemctl show <unit> -p ActiveEnterTimestampMonotonic --value
+    case "$*" in
+      *ActiveEnterTimestampMonotonic*) printf '0\n' ;;
+      *) printf '\n' ;;
+    esac
+    ;;
+  *)
+    ;;
+esac

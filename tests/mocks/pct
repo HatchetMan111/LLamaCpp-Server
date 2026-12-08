@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Mock: pct (Proxmox Container Toolkit) – statevoll über $MOCK_STATE
+# Bildet die für den Installer relevanten Unterbefehle nach, inklusive
+# "pct exec" (führt den Befehl im Mock-Root aus) für ISOLIERTE Kommandos.
+set -u
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+mkdir -p "$MOCK_STATE"
+
+log() { echo "pct $*" >> "$MOCK_STATE/calls.log"; }
+
+cmd="$1"; shift
+case "$cmd" in
+  list)
+    log list
+    cat "$MOCK_STATE/ct-list.txt" 2>/dev/null
+    ;;
+  status)
+    id="$1"
+    log status "$id"
+    if grep -E "^[[:space:]]*${id}[[:space:]]" "$MOCK_STATE/ct-list.txt" >/dev/null 2>&1; then
+      awk -v id="$id" '$1 == id {print "status: " $2}' "$MOCK_STATE/ct-list.txt"
+    else
+      echo "ct '$id' does not exist" >&2
+      exit 1
+    fi
+    ;;
+  config)
+    id="$1"
+    log config "$id"
+    hostname="$(awk -v id="$id" '$1 == id {print $NF}' "$MOCK_STATE/ct-list.txt")"
+    echo "hostname: ${hostname}"
+    echo "unprivileged: 1"
+    ;;
+  create)
+    id="$1"; shift
+    log create "$id" "$@"
+    echo "pct-create-args: $*" >> "$MOCK_STATE/create-args.txt"
+    hostname=""
+    prev=""
+    for a in "$@"; do
+      [[ "$prev" == "--hostname" ]] && hostname="$a"
+      prev="$a"
+    done
+    if [[ "${FAIL_CREATE_PARTIAL:-0}" == "1" ]]; then
+      # Live-Fall: halbe CT-Config bleibt liegen, Exit 1
+      echo "${id} stopped ${hostname}" >> "$MOCK_STATE/ct-list.txt"
+      exit 1
+    fi
+    if [[ "${FAIL_SPAWN:-0}" == "1" ]]; then
+      # arm64-Grube: create meldet Exit 0, der CT bleibt aber stehen
+      echo "sync_wait: Failed to spawn: No such file or directory" >&2
+      echo "${id} stopped ${hostname}" >> "$MOCK_STATE/ct-list.txt"
+      exit 0
+    fi
+    echo "${id} running ${hostname}" >> "$MOCK_STATE/ct-list.txt"
+    ;;
+  start)
+    id="$1"; log start "$id"
+    if [[ "${FAIL_SPAWN:-0}" == "1" ]]; then
+      # pct create --start bzw. start meldet Exit 0, der CT bleibt aber stopped
+      echo "sync_wait: Failed to spawn: No such file or directory" >&2
+      exit 0
+    fi
+    awk -v id="$id" '{ if ($1 == id) $2 = "running"; print }' "$MOCK_STATE/ct-list.txt" > "$MOCK_STATE/ct-list.tmp" \
+      && mv "$MOCK_STATE/ct-list.tmp" "$MOCK_STATE/ct-list.txt"
+    ;;
+  stop)
+    id="$1"; log stop "$id"
+    awk -v id="$id" '{ if ($1 == id) $2 = "stopped"; print }' "$MOCK_STATE/ct-list.txt" > "$MOCK_STATE/ct-list.tmp" \
+      && mv "$MOCK_STATE/ct-list.tmp" "$MOCK_STATE/ct-list.txt"
+    ;;
+  destroy)
+    id="$1"; log destroy "$id"
+    grep -vE "^${id} " "$MOCK_STATE/ct-list.txt" > "$MOCK_STATE/ct-list.tmp" 2>/dev/null
+    mv "$MOCK_STATE/ct-list.tmp" "$MOCK_STATE/ct-list.txt" 2>/dev/null || : > "$MOCK_STATE/ct-list.txt"
+    ;;
+  push)
+    # pct push <id> <src> <dst>
+    id="$1"; src="$2"; dst="$3"; log push "$id" "$dst"
+    target="$dst"
+    if [[ "$dst" == /root/* ]]; then
+      target="${MOCK_ROOT}${dst}"
+    elif [[ "$dst" == /opt/* ]]; then
+      target="${MOCK_ROOT}${dst}"
+    fi
+    mkdir -p "$(dirname "$target")"
+    if [[ -d "$src" ]]; then
+      cp -a "$src" "$target"
+    else
+      cp "$src" "$target"
+    fi
+    ;;
+  exec)
+    id="$1"; shift
+    [[ "${1:-}" == "--" ]] && shift
+    log exec "$id" "$*"
+    # Nur auf laufendem CT ausführen (echtes pct: Exit 255 auf gestopptem CT)
+    state="$(awk -v id="$id" '$1 == id {print $2}' "$MOCK_STATE/ct-list.txt")"
+    if [[ "$state" != "running" ]]; then
+      echo "pct exec: container $id is not running" >&2
+      exit 255
+    fi
+    # /etc-Zugriffe in den Mock-Root umleiten (im User-Namespace ist /etc das
+    # echte, nicht beschreibbare Systemverzeichnis). WICHTIG: argumentweise
+    # ersetzen – ein Join über "$*" zerlegt das Quoting der sh -c-Scripts.
+    # Shell-Kommandos (sh -c / bash -c) bekommen MOCK_ROOT als Umgebungsvariable
+    # – die /etc-Redirects müssen INNERHALB der Shell aufgelöst werden, weil
+    # `cat > /etc/x` das Ziel schon vor exec öffnet.
+    if [[ "${1:-}" == "sh" || "${1:-}" == "bash" ]]; then
+      export MOCK_ETC="${MOCK_ROOT}/etc"
+      # /etc/... im Kommando-String auf $MOCK_ETC/... umschreiben
+      rewritten=()
+      while [[ $# -gt 0 ]]; do
+        arg="$1"
+        if [[ "$arg" == *"/etc/"* ]]; then
+          arg="${arg//\/etc\//\$MOCK_ETC/}"
+        fi
+        rewritten+=("$arg")
+        shift
+      done
+      exec "${rewritten[@]}"
+    fi
+    exec "$@"
+    ;;
+  set)
+    log set "$@"
+    ;;
+  *)
+    log unknown "$cmd" "$@"
+    echo "mock-pct: unbekannter Befehl $cmd" >&2
+    exit 2
+    ;;
+esac

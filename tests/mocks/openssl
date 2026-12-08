@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Mock: openssl rand -base64 12 → festes Passwort
+set -u
+if [[ "${1:-}" == "rand" ]]; then
+  echo "MockPasswort1234="
+  exit 0
+fi
+exec /usr/bin/openssl "$@"

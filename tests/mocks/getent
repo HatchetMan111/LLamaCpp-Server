@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Mock: getent – DNS-Ausfall über DNS_FAIL_N (jeder n-te Aufruf scheitert).
+# Standard: 3 Erfolge in Folge nötig → Zähler in $MOCK_STATE/dns-count.
+set -u
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+printf 'getent %s\n' "$*" >> "$MOCK_STATE/calls.log"
+n=0
+[[ -f "$MOCK_STATE/dns-count" ]] && n="$(cat "$MOCK_STATE/dns-count")"
+n=$((n + 1))
+echo "$n" > "$MOCK_STATE/dns-count"
+if [[ -n "${DNS_FAIL_ALWAYS:-}" && "${DNS_FAIL_ALWAYS}" == "1" ]]; then
+  exit 2
+fi
+if [[ -n "${DNS_FAIL_EVERY:-}" && "$DNS_FAIL_EVERY" -gt 0 ]]; then
+  if (( n % DNS_FAIL_EVERY == 0 )); then
+    exit 2
+  fi
+fi
+exit 0

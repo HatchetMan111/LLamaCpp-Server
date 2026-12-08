@@ -1,0 +1,25 @@
+# systemd-Unit für den Manager (Referenzkopie – Installation macht der Installer).
+
+[Unit]
+Description=llama.cpp Manager – Web-UI + Modellverwaltung + API-Proxy
+Documentation=https://github.com/HatchetMan111/LlamaCpp-Proxmox
+Wants=network-online.target llama-server.service
+After=network-online.target llama-server.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/llamacpp/manager
+Environment=LLAMACPP_APP_DIR=/opt/llamacpp
+Environment=LLAMACPP_MODELS_DIR=/opt/llamacpp/models
+Environment=LLAMACPP_WEB_DIR=/opt/llamacpp/web-dist
+Environment=LLAMACPP_BIN_DIR=/opt/llamacpp/bin
+Environment=LLAMACPP_CONFIG_DIR=/etc/llamacpp
+Environment=LLAMACPP_ENV_FILE=/etc/llamacpp/llama-server.env
+Environment=LLAMACPP_LLAMA_PORT=18080
+ExecStart=/opt/llamacpp/venv/bin/uvicorn app:app --host 0.0.0.0 --port 9931
+Restart=always
+RestartSec=3
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

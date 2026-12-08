@@ -1,0 +1,36 @@
+# systemd-Unit für llama-server (Referenzkopie – der Installer schreibt die
+# Datei direkt in den Container; bei abweichendem Port/Pfad dort anpassen).
+#
+# Installation im CT:
+#   cp systemd/llama-server.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now llama-server
+#
+# llama-server lauscht bewusst NUR auf 127.0.0.1:18080. Nach außen ist
+# ausschließlich der Manager (llamacpp-manager.service, Port 9931) sichtbar.
+#
+# Erwartete Struktur im Container:
+#   /opt/llamacpp/bin/llama-server        Release-Binary (alle .so im selben Ordner)
+#   /opt/llamacpp/models/*.gguf           GGUF-Modelle
+#   /etc/llamacpp/llama-server.env        MODEL_FILE / MODEL_NAME / CTX / THREADS
+
+[Unit]
+Description=llama.cpp Server – lokale LLM-Inferenz (CPU)
+Documentation=https://github.com/ggml-org/llama.cpp
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/llamacpp
+# Release-Binaries linken gegen .so-Dateien im eigenen Verzeichnis
+Environment=LD_LIBRARY_PATH=/opt/llamacpp/bin
+EnvironmentFile=/etc/llamacpp/llama-server.env
+ExecStart=/opt/llamacpp/bin/llama-server --host 127.0.0.1 --port 18080 -m ${MODEL_FILE} --ctx-size ${CTX} -t ${THREADS}
+Restart=always
+RestartSec=5
+# Modell-Load kann bei großen GGUF-Dateien + langsamer Disk dauern
+TimeoutStartSec=300
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

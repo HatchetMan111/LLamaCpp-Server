@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Mock: journalctl – gibt eine feste Log-Zeile aus
+set -u
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+printf 'journalctl %s\n' "$*" >> "$MOCK_STATE/calls.log"
+echo "mock-journal: llama-server started"
+echo "mock-journal: model loaded"

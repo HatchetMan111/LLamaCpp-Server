@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Mock: apt-get – loggt nur, prüft optional einen Fehler-Lever
+set -u
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+printf 'apt-get %s\n' "$*" >> "$MOCK_STATE/calls.log"
+if [[ "${FAIL_APT:-0}" == "1" ]]; then
+  echo "E: Could not get lock /var/lib/dpkg/lock-frontend" >&2
+  exit 100
+fi
+exit 0

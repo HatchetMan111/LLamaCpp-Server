@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Mock: pveam – list/available/download/update
+set -u
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+printf 'pveam %s\n' "$*" >> "$MOCK_STATE/calls.log"
+
+cmd="$1"; shift
+case "$cmd" in
+  list)
+    # pveam list <storage>  → "NAME  SIZE"-Zeilen, wie im echten PVE
+    cat "$MOCK_STATE/pveam-list.txt" 2>/dev/null
+    ;;
+  available)
+    # "SECTION  NAME" – der Installer greppt nur den Dateinamen
+    cat "$MOCK_STATE/pveam-available.txt" 2>/dev/null
+    ;;
+  download)
+    printf 'downloaded %s\n' "$*" >> "$MOCK_STATE/downloads.log"
+    # Nach dem Download erscheint das Template in der Liste
+    echo "$2" >> "$MOCK_STATE/pveam-list.txt"
+    ;;
+  update)
+    ;;
+  *)
+    echo "mock-pveam: unbekannter Befehl $cmd" >&2
+    exit 2
+    ;;
+esac

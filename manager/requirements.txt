@@ -1,0 +1,4 @@
+# Manager-Abhängigkeiten (bewusst schlank gehalten: httpx ist der einzige Zusatz)
+fastapi>=0.110,<1
+uvicorn>=0.27,<1
+httpx>=0.27,<1

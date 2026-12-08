@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Mock: curl – URL-Routing auf Fixtures.
+# Wichtig (Grube 46): die URL ist NICHT das letzte Argument; sie steht irgendwo
+# in den Args. -o DATEI schreibt den Body in die Datei, ohne -o auf stdout.
+# -w '%{http_code}' gibt NUR den Code aus (kein Body).
+set -u
+MOCK_FIXTURES="${MOCK_FIXTURES:?MOCK_FIXTURES fehlt}"
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+printf 'curl %s\n' "$*" >> "$MOCK_STATE/calls.log"
+
+url=""; out=""; write_code=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    http*) url="$1" ;;
+    -o) out="$2"; shift ;;
+    -w) write_code="$2"; shift ;;
+    -s|-fsSL|-fsL|-sL|-fL|-sIL|-sI|-I|-L|-f|-S) : ;;
+    *) : ;;
+  esac
+  shift
+done
+
+case "$url" in
+  *llama.cpp/releases/download/*)
+    if [[ "${FAIL_LLAMA_DOWNLOAD:-0}" == "1" ]]; then
+      echo "curl: (22) The requested URL returned error: 404" >&2
+      exit 22
+    fi
+    src="$MOCK_FIXTURES/llama-release.tar.gz"
+    ;;
+  *huggingface.co*)
+    if [[ "${FAIL_MODEL_DOWNLOAD:-0}" == "1" ]]; then
+      echo "curl: (22) The requested URL returned error: 403" >&2
+      exit 22
+    fi
+    src="$MOCK_FIXTURES/model.gguf"
+    ;;
+  *codeload.github.com*|*github.com*LlamaCpp-Proxmox*)
+    src="$MOCK_FIXTURES/repo.tar.gz"
+    ;;
+  *api.github.com*)
+    src="$MOCK_FIXTURES/releases.json"
+    ;;
+  *)
+    if [[ "${FAIL_URL_UNKNOWN:-0}" == "1" ]]; then
+      echo "curl: unbekannte URL: $url" >&2
+      exit 1
+    fi
+    src="$MOCK_FIXTURES/blank.txt"
+    ;;
+esac
+
+# -w '%{http_code}' → nur Code (kein Body)
+if [[ "$write_code" == *http_code* ]]; then
+  if [[ -n "${MOCK_HTTP_CODE:-}" ]]; then
+    printf '%s' "$MOCK_HTTP_CODE"
+  else
+    printf '200'
+  fi
+  exit 0
+fi
+
+if [[ -n "$out" ]]; then
+  cp "$src" "$out" 2>/dev/null || : > "$out"
+  exit 0
+fi
+cat "$src" 2>/dev/null

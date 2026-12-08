@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Mock: pvesm – bildet die Storage-Liste nach, inklusive PVE-8/9-Spaltenformate.
+# Fixture-Dateien (je Flags):
+#   $MOCK_STATE/pvesm-rootdir.txt    – pvesm status --content rootdir
+#   $MOCK_STATE/pvesm-vztmpl.txt     – pvesm status --content vztmpl
+set -u
+MOCK_STATE="${MOCK_STATE:?MOCK_STATE fehlt}"
+printf 'pvesm %s\n' "$*" >> "$MOCK_STATE/calls.log"
+
+content="rootdir"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --content) content="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+case "$content" in
+  vztmpl) cat "$MOCK_STATE/pvesm-vztmpl.txt" 2>/dev/null ;;
+  rootdir) cat "$MOCK_STATE/pvesm-rootdir.txt" 2>/dev/null ;;
+  *) cat "$MOCK_STATE/pvesm-rootdir.txt" 2>/dev/null ;;
+esac

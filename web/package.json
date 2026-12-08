@@ -1,0 +1,20 @@
+{
+  "name": "llamacpp-proxmox-ui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "React/Vite-Verwaltungs-UI für llama.cpp (llama-server) im LXC",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11"
+  }
+}
