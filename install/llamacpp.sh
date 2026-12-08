@@ -1057,8 +1057,20 @@ do_install() {
             pct stop "$existing" >/dev/null 2>&1 || true
             pct destroy "$existing" --purge 2>/dev/null || pct destroy "$existing" 2>/dev/null || true
             ok "Container $existing gelöscht."
-        else
-            die "Bitte '--update' (aktualisieren), '--force' (ersetzen) oder '--id <NEU>' wählen."
+        elif [[ "$UPDATE" != "true" ]]; then
+            # Ist die App im Container noch NICHT installiert (abgebrochener
+            # Lauf), ist ein --update der richtige Weg – das sagen.
+            local has_app="false"
+            if pct exec "$existing" -- test -f "$MANAGER_DIR/app.py" >/dev/null 2>&1; then
+                has_app="true"
+            fi
+            if [[ "$has_app" == "true" ]]; then
+                die "Bitte '--update' (aktualisieren), '--force' (ersetzen) oder '--id <NEU>' wählen."
+            fi
+            die "Container $existing existiert, enthält aber noch keine fertige Installation
+  (abgebrochener Lauf). Weiter mit:
+    ${ONE_LINER} --id $existing --force     # neu aufsetzen
+    ${ONE_LINER} --update                   # im vorhandenen CT weitermachen"
         fi
     fi
 
